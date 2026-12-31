@@ -56,7 +56,6 @@ def get_secret(name: str, default: str = "") -> str:
 
 
 CHANNEL_NAME = get_secret("CHANNEL_NAME", "KahaaniX")
-QUEUE_FILE = Path.cwd() / "ideas_queue.json"
 HISTORY_FILE = Path.cwd() / "history.json"
 MANUAL_SLUG = get_secret("EPISODE_SLUG", "")
 MANUAL_IDEA = get_secret("STORY_IDEA", "")
@@ -278,22 +277,10 @@ def resolve_episode():
         EPISODE_SLUG = re.sub(r"[^a-zA-Z0-9_-]", "_", MANUAL_SLUG or f"ep{int(history['last_episode'])+1:02d}_custom")
         STORY_IDEA = MANUAL_IDEA
         print(f"[IDEA] Using manual override -> {EPISODE_SLUG}")
-    elif QUEUE_FILE.exists():
-        queue = json.loads(QUEUE_FILE.read_text(encoding="utf-8"))
-        if isinstance(queue, list) and len(queue) > 0:
-            item = queue[0]
-            IDEA_SOURCE = "queue"
-            EPISODE_SLUG = re.sub(r"[^a-zA-Z0-9_-]", "_", item.get("slug") or f"ep{int(history['last_episode'])+1:02d}_queued")
-            STORY_IDEA = item["idea"].strip()
-            print(f"[IDEA] Popped from ideas_queue.json ({len(queue)} remaining before delete) -> {EPISODE_SLUG}")
-        else:
-            IDEA_SOURCE = "auto"
-            EPISODE_SLUG, STORY_IDEA = _auto_generate_idea(history)
-            print(f"[IDEA] Queue empty — Gemini auto-generated -> {EPISODE_SLUG}")
     else:
         IDEA_SOURCE = "auto"
         EPISODE_SLUG, STORY_IDEA = _auto_generate_idea(history)
-        print(f"[IDEA] No queue file — Gemini auto-generated -> {EPISODE_SLUG}")
+        print(f"[IDEA] Gemini auto-generated -> {EPISODE_SLUG}")
 
     _init_dirs()
     print(f"=== {CHANNEL_NAME} | {EPISODE_SLUG} | source={IDEA_SOURCE} ===")
@@ -303,17 +290,7 @@ def resolve_episode():
 
 
 def mark_episode_done():
-    # 1) Delete completed idea from ideas_queue.json if it came from the queue
-    if IDEA_SOURCE == "queue" and QUEUE_FILE.exists():
-        try:
-            queue = json.loads(QUEUE_FILE.read_text(encoding="utf-8"))
-            new_queue = [q for q in queue if q.get("idea", "").strip() != STORY_IDEA.strip()]
-            QUEUE_FILE.write_text(json.dumps(new_queue, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-            print(f"[QUEUE] Deleted completed idea ({EPISODE_SLUG}). Remaining in queue: {len(new_queue)}")
-        except Exception as e:
-            print(f"[QUEUE warning] Could not delete from queue: {e}")
-
-    # 2) Record in history.json so auto-generator never repeats it
+    # Record in history.json so auto-generator never repeats it
     history = _load_history()
     m = re.match(r"ep(\d+)", EPISODE_SLUG)
     if m:

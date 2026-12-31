@@ -4,12 +4,12 @@ on:
   workflow_dispatch:
     inputs:
       episode_slug:
-        description: "Optional override slug (leave blank to auto-pop from ideas_queue.json)"
+        description: "Optional override slug (leave blank for auto-generated slug)"
         required: false
         default: ""
         type: string
       story_idea:
-        description: "Optional override idea (leave blank to pop queue, then auto-generate via Gemini)"
+        description: "Optional override idea (leave blank to auto-generate via Gemini)"
         required: false
         default: ""
         type: string
@@ -78,7 +78,7 @@ jobs:
           path: bgm_cache
           key: bgm-cache-v3-${{ vars.BGM_PROVIDER || 'ambient' }}
 
-      - name: Run episode pipeline (queue/auto-idea -> script -> BGM -> images -> TTS -> render -> upload)
+      - name: Run episode pipeline (auto-idea -> script -> BGM -> images -> TTS -> render -> upload)
         id: run_ep
         env:
           EPISODE_SLUG: ${{ inputs.episode_slug }}
@@ -111,20 +111,20 @@ jobs:
           if [ -n "$YT_TOKEN_EN" ]; then printf '%s' "$YT_TOKEN_EN" > secrets/yt_token_en.json; fi
           python ab_tester.py evaluate --state ab_tests.json --token-hi secrets/yt_token_hi.json --token-en secrets/yt_token_en.json || true
 
-      - name: Remove completed idea from queue & save history
+      - name: Save history & A/B test state
         if: success()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for p in ideas_queue.json history.json ab_tests.json ab_thumbs; do
+          for p in history.json ab_tests.json ab_thumbs; do
             [ -e "$p" ] && git add -A "$p"
           done
           if ! git diff --cached --quiet; then
-            git commit -m "Mark episode completed and update queue/history [skip ci]"
+            git commit -m "Mark episode completed and update history [skip ci]"
             git pull --rebase origin main || true
             git push
           else
-            echo "No queue/history changes to commit."
+            echo "No history changes to commit."
           fi
 
       - name: Backup rendered videos to Google Drive on failure
