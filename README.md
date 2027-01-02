@@ -12,7 +12,7 @@ A simple, **no-GPU** automated YouTube pipeline that runs on **GitHub Actions + 
 | `kahaanix/config.py` | Settings from environment variables & episode folder setup |
 | `kahaanix/history.py` | Story idea generator + **10-episode profession & prop cooldown** (prevents repeating stories like two watchmakers in a row) |
 | `kahaanix/script_gen.py` | Writes bilingual Hindi/English script, CTR titles, and locked character outfit tags using Gemini |
-| `kahaanix/audio_assets.py` | Downloads copyright-free Jamendo BGM (or generates ambient pads) + SFX + rain/room ambience |
+| `kahaanix/audio_assets.py` | Generates copyright-free cinematic ambient pads + SFX + rain/room ambience |
 | `kahaanix/images.py` | Generates images via Cloudflare Workers AI (+ optional HF ZeroGPU fallback), adds character outfit lock & gentle sharpening |
 | `kahaanix/tts.py` | Multi-voice narration via Kokoro-82M (CPU) with `edge-tts` fallback |
 | `kahaanix/thumbnails.py` | Playwright beveled HUD thumbnails (+ Pillow fallback) & vertical Shorts thumbnails |
@@ -34,7 +34,6 @@ A simple, **no-GPU** automated YouTube pipeline that runs on **GitHub Actions + 
 - `GEMINI_API_KEY_2` — backup Gemini key if the first hits rate limits
 - `CF_ACCOUNT_ID_2` & `CF_API_TOKEN_2` — second free Cloudflare account for extra daily image quota
 - `YT_TOKEN_HI` & `YT_TOKEN_EN` — YouTube OAuth tokens for auto-upload (skips upload safely if omitted)
-- `JAMENDO_CLIENT_ID` — real mood BGM (uses built-in ambient pads if missing)
 - `HF_TOKEN` — enables optional Hugging Face ZeroGPU LTX-Video cold-open hook & image fallback
 - `GDRIVE_TOKEN` — backs up rendered videos to Google Drive if a run fails
 - `DISCORD_WEBHOOK_URL` / `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` — status alerts
@@ -43,7 +42,6 @@ A simple, **no-GPU** automated YouTube pipeline that runs on **GitHub Actions + 
 
 - `TARGET_MINUTES` (default: `15`) — video length
 - `IMAGE_PROVIDER` (`cloudflare` or `hf_space`)
-- `BGM_PROVIDER` (`jamendo` or `ambient`)
 - `ENABLE_SHARP_UPSAMPLE` (`true`/`false`, default: `true`) — applies gentle Lanczos + sharpening when enlarging Cloudflare `1024×576` frames to `1920×1080`
 - `UPLOAD_PRIVACY` (`public`, `unlisted`, or `private`)
 

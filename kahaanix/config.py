@@ -87,7 +87,6 @@ class EpisodeConfig:
     img_steps: int = field(default_factory=lambda: int(get_secret("IMG_STEPS", "4")))
     enable_sharp_upsample: bool = field(default_factory=lambda: env_bool("ENABLE_SHARP_UPSAMPLE", True))
 
-    bgm_provider: str = field(default_factory=lambda: get_secret("BGM_PROVIDER", "jamendo").lower())
     enable_ai_hook: bool = field(default_factory=lambda: env_bool("ENABLE_AI_HOOK", True))
 
     gemini_model: str = field(default_factory=lambda: get_secret("GEMINI_MODEL", "gemini-3.8-flash"))

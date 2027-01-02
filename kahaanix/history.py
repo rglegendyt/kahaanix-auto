@@ -347,7 +347,7 @@ def resolve_episode(cfg: EpisodeConfig) -> EpisodeConfig:
     print(f"=== {cfg.channel_name} | {cfg.episode_slug} | source={cfg.idea_source} ===")
     print(f"Idea: {cfg.story_idea}")
     print(f"Target: ~{cfg.target_minutes} min -> {cfg.chapters} chapters x {cfg.scenes_per_chapter} scenes = {cfg.chapters * cfg.scenes_per_chapter} scenes (+1 thumbnail)")
-    print(f"Providers: image={cfg.image_provider}, bgm={cfg.bgm_provider}, ai_hook={cfg.enable_ai_hook}, privacy={cfg.upload_privacy}")
+    print(f"Providers: image={cfg.image_provider}, bgm=ambient, ai_hook={cfg.enable_ai_hook}, privacy={cfg.upload_privacy}")
     return cfg
 
 

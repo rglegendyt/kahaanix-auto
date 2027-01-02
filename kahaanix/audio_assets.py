@@ -1,45 +1,12 @@
-"""Copyright-free mood BGM (Jamendo API or local ambient pads) + procedural SFX & ambience."""
+"""Procedural copyright-free cinematic ambient pads, SFX & ambience."""
 import subprocess
 from pathlib import Path
 
 import numpy as np
-import requests
 
-from .config import EpisodeConfig, get_secret
+from .config import EpisodeConfig
 
-MOOD_QUERIES = {
-    "dramatic": "cinematic dramatic orchestral",
-    "emotional": "sad emotional piano violin",
-    "luxury": "luxury lounge ambient bass",
-    "tension": "dark suspense thriller",
-}
-
-
-def _download_jamendo_bgm(query: str, out_raw: Path) -> str:
-    cid = get_secret("JAMENDO_CLIENT_ID")
-    if not cid:
-        raise RuntimeError("JAMENDO_CLIENT_ID not set")
-    r = requests.get(
-        "https://api.jamendo.com/v3.0/tracks/",
-        params={
-            "client_id": cid,
-            "format": "json",
-            "limit": 5,
-            "search": query,
-            "tags": query.split()[0],
-            "audiodownload_allowed": "true",
-        },
-        timeout=25,
-    )
-    r.raise_for_status()
-    for tr in r.json().get("results", []):
-        url = tr.get("audio") or tr.get("audiodownload") or ""
-        if url:
-            ar = requests.get(url, timeout=60)
-            ar.raise_for_status()
-            out_raw.write_bytes(ar.content)
-            return tr.get("name", query)
-    raise RuntimeError(f'No Jamendo tracks for "{query}"')
+MOODS = ("dramatic", "emotional", "luxury", "tension")
 
 
 def _make_ambient_pad_mp3(mood: str, out_mp3: Path, duration: int = 48) -> None:
@@ -98,37 +65,13 @@ def prepare_audio_assets(cfg: EpisodeConfig) -> dict:
     import scipy.io.wavfile as wavfile
 
     assets: dict[str, Path] = {}
-    for mood, query in MOOD_QUERIES.items():
+    for mood in MOODS:
         mp3_out = cfg.bgm_dir / f"{mood}.mp3"
         if mp3_out.exists() and mp3_out.stat().st_size > 10_000:
             assets[mood] = mp3_out
             continue
-
-        raw_mp3 = cfg.bgm_dir / f"{mood}_raw.mp3"
-        fetched = False
-        if get_secret("JAMENDO_CLIENT_ID"):
-            try:
-                label = _download_jamendo_bgm(query, raw_mp3)
-                fetched = raw_mp3.exists() and raw_mp3.stat().st_size > 10_000
-                print(f'  [jamendo] Downloaded "{mood}": {label}')
-            except Exception as e:
-                print(f'  [jamendo] "{mood}" failed ({e}) — using cinematic ambient pad.')
-
-        if fetched:
-            subprocess.run(
-                [
-                    "ffmpeg", "-y", "-i", str(raw_mp3), "-t", "30",
-                    "-af", "afade=t=in:st=0:d=1.5,afade=t=out:st=28.0:d=2.0,loudnorm=I=-20:TP=-2:LRA=11",
-                    "-ar", "44100", "-ac", "2", "-b:a", "128k", str(mp3_out),
-                ],
-                check=True,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
-            raw_mp3.unlink(missing_ok=True)
-        else:
-            print(f'  [BGM] Generating copyright-free cinematic ambient pad for "{mood}"...')
-            _make_ambient_pad_mp3(mood, mp3_out, duration=30)
+        print(f'  [BGM] Generating copyright-free cinematic ambient pad for "{mood}"...')
+        _make_ambient_pad_mp3(mood, mp3_out, duration=48)
         assets[mood] = mp3_out
 
     whoosh_mp3 = cfg.bgm_dir / "whoosh.mp3"

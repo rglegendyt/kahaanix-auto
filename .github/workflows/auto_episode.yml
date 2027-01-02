@@ -80,7 +80,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: bgm_cache
-          key: bgm-cache-v4-${{ vars.BGM_PROVIDER || 'ambient' }}
+          key: bgm-cache-v4-ambient
 
       - name: Run episode pipeline (auto-idea -> script -> BGM -> images -> TTS -> render -> upload)
         id: run_ep
@@ -92,7 +92,6 @@ jobs:
           ENABLE_AI_HOOK: ${{ inputs.enable_ai_hook }}
           ENABLE_WATERMARK: ${{ vars.ENABLE_WATERMARK || 'false' }}
           IMAGE_PROVIDER: ${{ vars.IMAGE_PROVIDER || 'cloudflare' }}
-          BGM_PROVIDER: ${{ vars.BGM_PROVIDER || 'jamendo' }}
           ENABLE_SHARP_UPSAMPLE: ${{ vars.ENABLE_SHARP_UPSAMPLE || 'true' }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
@@ -100,7 +99,6 @@ jobs:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CF_ACCOUNT_ID_2: ${{ secrets.CF_ACCOUNT_ID_2 }}
           CF_API_TOKEN_2: ${{ secrets.CF_API_TOKEN_2 }}
-          JAMENDO_CLIENT_ID: ${{ secrets.JAMENDO_CLIENT_ID }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           YT_TOKEN_HI: ${{ secrets.YT_TOKEN_HI }}
           YT_TOKEN_EN: ${{ secrets.YT_TOKEN_EN }}
