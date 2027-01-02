@@ -1,5 +1,6 @@
 """FFmpeg video rendering (Lanczos + subtle sharpening for Cloudflare 1024x576 frames), FX loops, Shorts & SRT/ASS."""
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -110,15 +111,16 @@ def _build_embers_loop(out_mp4: Path, w: int = 1280, h: int = 720, n_frames: int
 
 
 def _act_grade(ch_num: int) -> str:
+    # Subtle warm/cool cinematic nudges (<= 0.025) to preserve true blacks and natural skin tones
     grades = [
-        "colorbalance=bs=0.05:bm=0.02:rs=-0.02",
-        "colorbalance=rs=0.02:gs=0.01:bs=0.03",
-        "colorbalance=rs=0.04:gs=0.02:bs=-0.02",
-        "colorbalance=rs=0.05:gs=0.01:bs=-0.03",
-        "colorbalance=rm=0.03:bs=0.04",
-        "colorbalance=rs=0.06:gs=0.00:bs=0.02",
-        "colorbalance=rs=0.03:gs=0.03:bs=-0.01",
-        "colorbalance=rs=0.05:gs=0.04:bs=-0.04",
+        "colorbalance=bs=0.018:bm=0.008:rs=-0.008",
+        "colorbalance=rs=0.008:gs=0.005:bs=0.015",
+        "colorbalance=rs=0.018:gs=0.008:bs=-0.010",
+        "colorbalance=rs=0.022:gs=0.005:bs=-0.012",
+        "colorbalance=rm=0.012:bs=0.015",
+        "colorbalance=rs=0.015:gs=0.004:bs=-0.005",
+        "colorbalance=rs=0.012:gs=0.010:bs=-0.008",
+        "colorbalance=rs=0.020:gs=0.012:bs=-0.016",
     ]
     return grades[(int(ch_num) - 1) % len(grades)]
 
@@ -276,7 +278,8 @@ def _write_short_ass(selected_scenes: list[dict], durations: dict, lang: str, ou
 
 def render_all_videos(cfg: EpisodeConfig, script_data: dict, audio_assets: dict) -> None:
     all_scenes = script_data["scenes"]
-    v_enc = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "21"]
+    v_enc = ["-c:v", "libx264", "-preset", "fast", "-crf", "19", "-pix_fmt", "yuv420p"]
+    wm_enabled = os.environ.get("ENABLE_WATERMARK", "false").strip().lower() in ("1", "true", "yes", "on")
     rain_loop = _build_rain_loop(cfg.fx_dir / "rain_loop.mp4")
     embers_loop = _build_embers_loop(cfg.fx_dir / "embers_loop.mp4")
     sharp_filt = ",unsharp=5:5:0.45:3:3:0.0" if cfg.enable_sharp_upsample else ""
@@ -285,37 +288,38 @@ def render_all_videos(cfg: EpisodeConfig, script_data: dict, audio_assets: dict)
         frames = max(1, int(round(dur * FPS)))
         sw, sh = 2560, 1440
         if mood in ("action", "impact", "dramatic") and fade_in:
-            z = f"min(1.0+0.20*on/{frames},1.20)"
-            x, y = "iw/2-(iw/zoom/2)+if(lt(on,12),sin(on*2.3)*8,0)", "ih/2-(ih/zoom/2)+if(lt(on,12),cos(on*2.1)*6,0)"
+            z = f"min(1.0+0.16*on/{frames},1.16)"
+            x, y = "iw/2-(iw/zoom/2)+if(lt(on,8),sin(on*2.3)*5,0)", "ih/2-(ih/zoom/2)+if(lt(on,8),cos(on*2.1)*4,0)"
         elif motion == "zoom_out":
-            z, x, y = f"max(1.16-0.16*on/{frames},1.0)", "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
+            z, x, y = f"max(1.14-0.14*on/{frames},1.0)", "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
         elif motion == "pan_left":
-            z, x, y = "1.14", f"(iw-iw/zoom)*(1-on/{frames})", f"(ih-ih/zoom)*(0.5-0.15*on/{frames})"
+            z, x, y = "1.13", f"(iw-iw/zoom)*(1-on/{frames})", f"(ih-ih/zoom)*(0.5-0.12*on/{frames})"
         elif motion == "pan_right":
-            z, x, y = "1.14", f"(iw-iw/zoom)*(on/{frames})", f"(ih-ih/zoom)*(0.35+0.15*on/{frames})"
+            z, x, y = "1.13", f"(iw-iw/zoom)*(on/{frames})", f"(ih-ih/zoom)*(0.38+0.12*on/{frames})"
         elif motion == "drift_up":
-            z, x, y = f"min(1.04+0.12*on/{frames},1.16)", "iw/2-(iw/zoom/2)", f"(ih-ih/zoom)*(1-on/{frames})"
+            z, x, y = f"min(1.04+0.11*on/{frames},1.15)", "iw/2-(iw/zoom/2)", f"(ih-ih/zoom)*(1-on/{frames})"
         elif mood in ("emotional", "tension", "dialogue"):
-            z = f"1.06+0.025*sin(on/28.0)+0.05*on/{frames}"
-            x, y = "iw/2-(iw/zoom/2)+sin(on/42.0)*6", "ih/2-(ih/zoom/2)+cos(on/36.0)*4"
+            # Smooth monotonic push-in (replaces seasick sinusoidal breathing wobble)
+            z = f"min(1.0+0.10*on/{frames},1.10)"
+            x, y = "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
         else:
-            z, x, y = f"min(1.0+0.15*on/{frames},1.15)", "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
+            z, x, y = f"min(1.0+0.12*on/{frames},1.12)", "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
 
         # Crisp Lanczos upscale + optional subtle unsharp to help Cloudflare 1024x576 frames hold up at 1080p
         vf_parts = [
             f"[0:v]scale={sw}:{sh}:force_original_aspect_ratio=increase:flags=lanczos,crop={sw}:{sh}{sharp_filt}",
             f"zoompan=z='{z}':x='{x}':y='{y}':d={frames}:s={WIDTH}x{HEIGHT}:fps={FPS}",
-            f"eq=contrast=1.06:saturation=1.10,{_act_grade(ch_num)},vignette=PI/5",
-            "noise=alls=5:allf=t+u",
+            f"eq=contrast=1.05:saturation=1.06,{_act_grade(ch_num)},vignette=PI/5.2",
+            "noise=alls=2:allf=t",
         ]
         if mood in ("dramatic", "impact", "action") and add_sfx:
-            vf_parts.append("eq=brightness='if(lt(t,0.08),0.45,0)':eval=frame")
+            vf_parts.append("eq=brightness='if(lt(t,0.06),0.14,0)':eval=frame")
         wm_font = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-        if Path(wm_font).exists():
+        if wm_enabled and Path(wm_font).exists():
             safe_wm = wm_text.replace("'", "")
             vf_parts.append(
-                f"drawtext=fontfile={wm_font}:text='{safe_wm}':fontcolor=white@0.55:fontsize=30:"
-                "shadowcolor=black@0.65:shadowx=2:shadowy=2:x=w-tw-34:y=28"
+                f"drawtext=fontfile={wm_font}:text='{safe_wm}':fontcolor=white@0.38:fontsize=28:"
+                "shadowcolor=black@0.55:shadowx=2:shadowy=2:x=w-tw-34:y=28"
             )
         vf_parts.append("format=yuv420p")
         if fade_in:
@@ -336,7 +340,7 @@ def render_all_videos(cfg: EpisodeConfig, script_data: dict, audio_assets: dict)
             rem_dur = max(0.0, dur - hook_dur)
             if rem_dur > 0.25:
                 rem_frames = max(1, int(round(rem_dur * FPS)))
-                rz = f"min(1.0+0.12*on/{rem_frames},1.12)"
+                rz = f"min(1.0+0.11*on/{rem_frames},1.11)"
                 rx, ry = "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
                 inputs = ["-i", str(ltx_hook_mp4), "-i", str(img_path), "-i", str(audio_path)]
                 aud_idx, next_idx = 2, 3
@@ -344,20 +348,20 @@ def render_all_videos(cfg: EpisodeConfig, script_data: dict, audio_assets: dict)
                     f"[0:v]trim=0:{hook_dur:.3f},scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase:flags=lanczos,crop={WIDTH}:{HEIGHT},fps={FPS},setsar=1,setpts=PTS-STARTPTS[hv];"
                     f"[1:v]scale={sw}:{sh}:force_original_aspect_ratio=increase:flags=lanczos,crop={sw}:{sh}{sharp_filt},"
                     f"zoompan=z='{rz}':x='{rx}':y='{ry}':d={rem_frames}:s={WIDTH}:{HEIGHT}:fps={FPS},setsar=1,setpts=PTS-STARTPTS[kv];"
-                    f"[hv][kv]concat=n=2:v=1:a=0,eq=contrast=1.06:saturation=1.10,{_act_grade(ch_num)},vignette=PI/5,noise=alls=5:allf=t+u,format=yuv420p"
+                    f"[hv][kv]concat=n=2:v=1:a=0,eq=contrast=1.05:saturation=1.06,{_act_grade(ch_num)},vignette=PI/5.2,noise=alls=2:allf=t,format=yuv420p"
                 )
             else:
                 inputs = ["-i", str(ltx_hook_mp4), "-i", str(audio_path)]
                 aud_idx, next_idx = 1, 2
                 base_vf = (
                     f"[0:v]trim=0:{dur:.3f},scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase:flags=lanczos,crop={WIDTH}:{HEIGHT},fps={FPS},"
-                    f"eq=contrast=1.06:saturation=1.10,{_act_grade(ch_num)},vignette=PI/5,noise=alls=5:allf=t+u,format=yuv420p"
+                    f"eq=contrast=1.05:saturation=1.06,{_act_grade(ch_num)},vignette=PI/5.2,noise=alls=2:allf=t,format=yuv420p"
                 )
-            if Path(wm_font).exists():
+            if wm_enabled and Path(wm_font).exists():
                 safe_wm = wm_text.replace("'", "")
                 base_vf += (
-                    f",drawtext=fontfile={wm_font}:text='{safe_wm}':fontcolor=white@0.55:fontsize=30:"
-                    "shadowcolor=black@0.65:shadowx=2:shadowy=2:x=w-tw-34:y=28"
+                    f",drawtext=fontfile={wm_font}:text='{safe_wm}':fontcolor=white@0.38:fontsize=28:"
+                    "shadowcolor=black@0.55:shadowx=2:shadowy=2:x=w-tw-34:y=28"
                 )
             if fade_in:
                 base_vf += ",fade=t=in:st=0:d=0.28"
@@ -368,14 +372,16 @@ def render_all_videos(cfg: EpisodeConfig, script_data: dict, audio_assets: dict)
             inputs = ["-i", str(img_path), "-i", str(audio_path)]
             aud_idx, next_idx = 1, 2
 
+        vo_fade_out = max(0.0, dur - 0.025)
         vo_chain = (
             f"[{aud_idx}:a]aresample=44100,"
-            "highpass=f=80,lowpass=f=10500,"
-            "equalizer=f=220:t=q:w=1.0:g=2.5,"
-            "equalizer=f=3200:t=q:w=1.5:g=-2.0,"
+            "highpass=f=75,lowpass=f=14500,"
+            "equalizer=f=220:t=q:w=1.0:g=1.8,"
+            "equalizer=f=3200:t=q:w=1.5:g=-1.5,"
             "equalizer=f=7500:t=q:w=1.2:g=1.5,"
-            "acompressor=threshold=-19dB:ratio=2.8:attack=12:release=160,"
-            "volume=1.10"
+            "acompressor=threshold=-20dB:ratio=2.2:attack=15:release=180,"
+            f"afade=t=in:st=0:d=0.015,afade=t=out:st={vo_fade_out:.3f}:d=0.025,"
+            "volume=1.08"
         )
         mix_labels = ["[vo]"]
         af_parts = [f"{vo_chain}[vo]"]
@@ -383,14 +389,14 @@ def render_all_videos(cfg: EpisodeConfig, script_data: dict, audio_assets: dict)
             inputs += ["-i", str(sfx_path)]
             wh_idx = next_idx
             next_idx += 1
-            sfx_vol = "0.34" if "impact" in str(sfx_path) else ("0.24" if "ring" in str(sfx_path) else "0.28")
+            sfx_vol = "0.30" if "impact" in str(sfx_path) else ("0.22" if "ring" in str(sfx_path) else "0.24")
             af_parts.append(f"[{wh_idx}:a]aresample=44100,volume={sfx_vol}[wh]")
             mix_labels.append("[wh]")
         if amb_path and Path(amb_path).exists():
             inputs += ["-stream_loop", "-1", "-i", str(amb_path)]
             amb_idx = next_idx
             next_idx += 1
-            amb_vol = "0.065" if "rain" in str(amb_path) else ("0.045" if "crowd" in str(amb_path) else "0.035")
+            amb_vol = "0.055" if "rain" in str(amb_path) else ("0.040" if "crowd" in str(amb_path) else "0.030")
             af_parts.append(f"[{amb_idx}:a]aresample=44100,volume={amb_vol}[amb]")
             mix_labels.append("[amb]")
         if len(mix_labels) > 1:
@@ -401,12 +407,12 @@ def render_all_videos(cfg: EpisodeConfig, script_data: dict, audio_assets: dict)
         fx_idx = next_idx
         if fx_file is not None and fx_file.exists():
             inputs += ["-stream_loop", "-1", "-i", str(fx_file)]
-            vf_fx = vf.replace("[vout]", "[vbase]") + f";[{fx_idx}:v]scale={WIDTH}:{HEIGHT},format=yuv420p[vfx];[vbase][vfx]blend=all_mode=screen:all_opacity=0.28[vout]"
+            vf_fx = vf.replace("[vout]", "[vbase]") + f";[{fx_idx}:v]scale={WIDTH}:{HEIGHT},format=yuv420p[vfx];[vbase][vfx]blend=all_mode=screen:all_opacity=0.11[vout]"
         else:
             vf_fx = vf
 
         subprocess.run(
-            ["ffmpeg", "-y", "-fflags", "+genpts", *inputs, "-filter_complex", f"{vf_fx};{af}", "-map", "[vout]", "-map", "[aout]", "-t", f"{dur:.3f}", *v_enc, "-video_track_timescale", "30000", "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2", "-avoid_negative_ts", "make_zero", str(out_mp4)],
+            ["ffmpeg", "-y", "-fflags", "+genpts", *inputs, "-filter_complex", f"{vf_fx};{af}", "-map", "[vout]", "-map", "[aout]", "-t", f"{dur:.3f}", *v_enc, "-video_track_timescale", "30000", "-c:a", "aac", "-b:a", "256k", "-ar", "44100", "-ac", "2", "-avoid_negative_ts", "make_zero", str(out_mp4)],
             check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
 
@@ -427,7 +433,7 @@ def render_all_videos(cfg: EpisodeConfig, script_data: dict, audio_assets: dict)
             seg_p = cfg.work_dir / f"bgm_seg_{bi:03d}.mp3"
             fo = max(0.0, bdur - 0.8)
             subprocess.run(
-                ["ffmpeg", "-y", "-stream_loop", "-1", "-i", str(audio_assets[mood]), "-t", f"{bdur:.3f}", "-af", f"afade=t=in:st=0:d=0.8,afade=t=out:st={fo:.3f}:d=0.8", "-ar", "44100", "-ac", "2", "-b:a", "128k", str(seg_p)],
+                ["ffmpeg", "-y", "-stream_loop", "-1", "-i", str(audio_assets[mood]), "-t", f"{bdur:.3f}", "-af", f"afade=t=in:st=0:d=0.8,afade=t=out:st={fo:.3f}:d=0.8", "-ar", "44100", "-ac", "2", "-b:a", "192k", str(seg_p)],
                 check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             )
             seg_files.append(seg_p)
@@ -569,6 +575,7 @@ def render_all_videos(cfg: EpisodeConfig, script_data: dict, audio_assets: dict)
         for idx, s in enumerate(all_scenes):
             ch_title = s[f"chapter_{lang}"]
             is_ch_start = (idx == 0) or (s["chapter_num"] != all_scenes[idx - 1]["chapter_num"])
+            is_ch_end = (idx == len(all_scenes) - 1) or (s["chapter_num"] != all_scenes[idx + 1]["chapter_num"])
             mood_changed = (idx > 0) and (s.get("mood") != all_scenes[idx - 1].get("mood"))
             if is_ch_start:
                 chapters.append((cursor, ch_title))
@@ -578,7 +585,7 @@ def render_all_videos(cfg: EpisodeConfig, script_data: dict, audio_assets: dict)
             dur = durations[s["id"]]
             wav_p = cfg.audio_dir / lang / f"{s['id']}.wav"
             aud_p = wav_p if wav_p.exists() else (cfg.audio_dir / lang / f"{s['id']}.mp3")
-            jobs.append((cfg.img_dir / f"{s['id']}.png", out_mp4, dur, s.get("motion", "zoom_in"), aud_p, sfx_p, True, True, sfx_p is not None, s.get("mood", "dramatic"), s["chapter_num"], wm_text, amb_p))
+            jobs.append((cfg.img_dir / f"{s['id']}.png", out_mp4, dur, s.get("motion", "zoom_in"), aud_p, sfx_p, is_ch_start, is_ch_end, sfx_p is not None, s.get("mood", "dramatic"), s["chapter_num"], wm_text, amb_p))
             cursor += dur
 
         done = 0
@@ -608,8 +615,8 @@ def render_all_videos(cfg: EpisodeConfig, script_data: dict, audio_assets: dict)
         subprocess.run(
             [
                 "ffmpeg", "-y", "-fflags", "+genpts", "-i", str(voice_mp4), "-i", str(bgm_full),
-                "-filter_complex", f"[0:a]asetpts=PTS-STARTPTS,asplit=2[vo_sc][vo_mix];[1:a]asetpts=PTS-STARTPTS,volume=0.16{silence_filt}[bg_raw];[bg_raw][vo_sc]sidechaincompress=threshold=0.04:ratio=6:attack=80:release=450[bg_duck];[vo_mix][bg_duck]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100[aout]",
-                "-map", "0:v", "-map", "[aout]", "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", str(final_mp4),
+                "-filter_complex", f"[0:a]asetpts=PTS-STARTPTS,asplit=2[vo_sc][vo_mix];[1:a]asetpts=PTS-STARTPTS,lowpass=f=2200,volume=0.13{silence_filt}[bg_raw];[bg_raw][vo_sc]sidechaincompress=threshold=0.04:ratio=6:attack=80:release=450[bg_duck];[vo_mix][bg_duck]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100[aout]",
+                "-map", "0:v", "-map", "[aout]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", str(final_mp4),
             ],
             check=True,
         )
@@ -635,16 +642,16 @@ def render_all_videos(cfg: EpisodeConfig, script_data: dict, audio_assets: dict)
                 f",drawtext=fontfile={bfont}:text='{btxt}':fontcolor=#FFE850:fontsize=46:"
                 f"shadowcolor=black@0.8:shadowx=2:shadowy=2:x=(w-tw)/2:y=264:enable='between(t,0,3.2)'"
             )
+        fade_out_st = max(0.2, short_dur - 0.40)
         svf = (
             "[0:v]split=2[bg][fg];"
             "[bg]scale=270:480:force_original_aspect_ratio=increase,crop=270:480,boxblur=16:4,eq=brightness=-0.22:saturation=0.95,scale=1080:1920[bgb];"
-            "[fg]scale=-2:680:force_original_aspect_ratio=increase,crop=1080:680[fgs];"
-            f"[bgb][fgs]overlay=(W-w)/2:(H-h)/2,ass='{a_esc}'{badge_vf},format=yuv420p"
+            "[fg]scale=-2:700:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:700[fgs];"
+            f"[bgb][fgs]overlay=(W-w)/2:(H-h)/2,ass='{a_esc}'{badge_vf},fade=t=in:st=0:d=0.15,fade=t=out:st={fade_out_st:.2f}:d=0.40,format=yuv420p"
         )
-        fade_out_st = max(0.2, short_dur - 0.40)
         saf = f"afade=t=in:st=0:d=0.15,afade=t=out:st={fade_out_st:.2f}:d=0.40,loudnorm=I=-14:TP=-1.0:LRA=9,aresample=44100"
         subprocess.run(
-            ["ffmpeg", "-y", "-ss", f"{st_ts:.2f}", "-i", str(final_mp4), "-t", f"{short_dur:.2f}", "-filter_complex", svf, *v_enc, "-af", saf, "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(cfg.out_dir / f"{cfg.episode_slug}_{lang}_short.mp4")],
+            ["ffmpeg", "-y", "-ss", f"{st_ts:.2f}", "-i", str(final_mp4), "-t", f"{short_dur:.2f}", "-filter_complex", svf, *v_enc, "-af", saf, "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(cfg.out_dir / f"{cfg.episode_slug}_{lang}_short.mp4")],
             check=True,
         )
         print(f"  [{lang.upper()}] Rendered 1 Best Short: {short_dur:.1f}s", flush=True)

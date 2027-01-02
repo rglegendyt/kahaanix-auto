@@ -39,6 +39,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: kahaanix-auto
+  cancel-in-progress: false
+
 jobs:
   build-and-upload:
     runs-on: ubuntu-latest
@@ -76,7 +80,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: bgm_cache
-          key: bgm-cache-v3-${{ vars.BGM_PROVIDER || 'ambient' }}
+          key: bgm-cache-v4-${{ vars.BGM_PROVIDER || 'ambient' }}
 
       - name: Run episode pipeline (auto-idea -> script -> BGM -> images -> TTS -> render -> upload)
         id: run_ep
@@ -86,6 +90,7 @@ jobs:
           TARGET_MINUTES: ${{ inputs.target_minutes || '15' }}
           UPLOAD_PRIVACY: ${{ inputs.privacy || 'public' }}
           ENABLE_AI_HOOK: ${{ inputs.enable_ai_hook }}
+          ENABLE_WATERMARK: ${{ vars.ENABLE_WATERMARK || 'false' }}
           IMAGE_PROVIDER: ${{ vars.IMAGE_PROVIDER || 'cloudflare' }}
           BGM_PROVIDER: ${{ vars.BGM_PROVIDER || 'jamendo' }}
           ENABLE_SHARP_UPSAMPLE: ${{ vars.ENABLE_SHARP_UPSAMPLE || 'true' }}
