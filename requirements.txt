@@ -1,0 +1,12 @@
+requests
+gradio_client
+google-genai
+google-api-python-client
+google-auth-oauthlib
+google-auth-httplib2
+edge-tts
+soundfile
+pillow
+scipy
+numpy
+opencv-python-headless

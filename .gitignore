@@ -1,0 +1,9 @@
+# Generated episode outputs & caches
+output/
+episodes/
+bgm_cache/
+__pycache__/
+*.pyc
+.env
+token_*.json
+client_secret*.json

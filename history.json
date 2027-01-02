@@ -1,0 +1,97 @@
+{
+  "last_episode": 14,
+  "used_ideas": [
+    "A 60-year-old security guard slapped and humiliated by an arrogant VP makes one phone call from a number locked for 20 years that freezes the entire company",
+    "Son abandoned at age 10 for a second family buys back the ancestral bungalow at auction 12 years later.",
+    "Billionaire heir working undercover as a ₹12,000 intern gets fired for saving a junior, then walks into the boardroom the next day as the new owner.",
+    "Wife's rich family refuses to help his sick mother and mocks him at a party, unaware he secretly owns the hospital chain.",
+    "Bride cancels the wedding on stage after her groom loses his job—10 minutes later a convoy arrives to bow to the real investor behind her father's business.",
+    "Everyone thinks the new quiet daughter-in-law is weak and uneducated until a foreign client bows to her as the billionaire tech founder.",
+    "Delivery rider humiliated by his ex-fiancée and her new fiancé turns out to be the silent owner of the luxury hotel hosting their engagement.",
+    "Fired roadside dhaba cook humiliated by a five-star hotel chain wins a secret investor backing and buys the very hotel that threw him out.",
+    "A quiet antique watch repairman is slapped and evicted from his tiny shop by an arrogant luxury-brand heir who smashes his vintage timepiece—until the next day, when the global Swiss watch empire's CEO arrives to bankrupt the heir and kneel before the humble craftsman as the brand's reclusive billionaire founder.",
+    "When a quiet antique watch repairman is forced onto his knees to wipe spilled wine at an elite gala for offering a restored railway pocket watch as a heritage donation, the arrogant real-estate tycoon arrives at the ministry the next morning to seal a multi-billion-dollar seaport deal, only to find the repairman presiding as the reclusive sovereign creditor who just revoked his family's 99-year coastal land charter."
+  ],
+  "entries": [
+    {
+      "episode": "ep05",
+      "idea": "A 60-year-old security guard slapped and humiliated by an arrogant VP makes one phone call from a number locked for 20 years that freezes the entire company",
+      "job": "security_guard",
+      "prop": "phone_call",
+      "twist": "board_proxy",
+      "setting": "corporate_hq"
+    },
+    {
+      "episode": "ep06",
+      "idea": "Son abandoned at age 10 for a second family buys back the ancestral bungalow at auction 12 years later.",
+      "job": "abandoned_son",
+      "prop": "bungalow_deed",
+      "twist": "emergency_buyer",
+      "setting": "auction_hall"
+    },
+    {
+      "episode": "ep07",
+      "idea": "Billionaire heir working undercover as a ₹12,000 intern gets fired for saving a junior, then walks into the boardroom the next day as the new owner.",
+      "job": "intern",
+      "prop": "id_badge",
+      "twist": "hidden_heir",
+      "setting": "corporate_hq"
+    },
+    {
+      "episode": "ep08",
+      "idea": "Wife's rich family refuses to help his sick mother and mocks him at a party, unaware he secretly owns the hospital chain.",
+      "job": "husband",
+      "prop": "hospital_record",
+      "twist": "secret_owner",
+      "setting": "hospital_chain"
+    },
+    {
+      "episode": "ep09",
+      "idea": "Bride cancels the wedding on stage after her groom loses his job—10 minutes later a convoy arrives to bow to the real investor behind her father's business.",
+      "job": "groom",
+      "prop": "wedding_ring",
+      "twist": "silent_investor",
+      "setting": "wedding_stage"
+    },
+    {
+      "episode": "ep10",
+      "idea": "Everyone thinks the new quiet daughter-in-law is weak and uneducated until a foreign client bows to her as the billionaire tech founder.",
+      "job": "daughter_in_law",
+      "prop": "tech_patent",
+      "twist": "secret_founder",
+      "setting": "corporate_hq"
+    },
+    {
+      "episode": "ep11",
+      "idea": "Delivery rider humiliated by his ex-fiancée and her new fiancé turns out to be the silent owner of the luxury hotel hosting their engagement.",
+      "job": "driver",
+      "prop": "hotel_key",
+      "twist": "secret_owner",
+      "setting": "luxury_hotel"
+    },
+    {
+      "episode": "ep12",
+      "idea": "Fired roadside dhaba cook humiliated by a five-star hotel chain wins a secret investor backing and buys the very hotel that threw him out.",
+      "job": "cook",
+      "prop": "recipe_knife",
+      "twist": "emergency_buyer",
+      "setting": "luxury_hotel"
+    },
+    {
+      "episode": "ep13",
+      "idea": "A quiet antique watch repairman is slapped and evicted from his tiny shop by an arrogant luxury-brand heir who smashes his vintage timepiece—until the next day, when the global Swiss watch empire's CEO arrives to bankrupt the heir and kneel before the humble craftsman as the brand's reclusive billionaire founder.",
+      "job": "watchmaker",
+      "prop": "watch",
+      "twist": "secret_founder",
+      "setting": "luxury_hotel"
+    },
+    {
+      "episode": "ep14",
+      "idea": "When a quiet antique watch repairman is forced onto his knees to wipe spilled wine at an elite gala for offering a restored railway pocket watch as a heritage donation, the arrogant real-estate tycoon arrives at the ministry the next morning to seal a multi-billion-dollar seaport deal, only to find the repairman presiding as the reclusive sovereign creditor who just revoked his family's 99-year coastal land charter.",
+      "job": "watchmaker",
+      "prop": "watch",
+      "twist": "sovereign_creditor",
+      "setting": "seaport_ministry"
+    }
+  ]
+}

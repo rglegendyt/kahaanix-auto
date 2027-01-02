@@ -1,0 +1,79 @@
+name: Smoke Check (Dry-Run — Zero Quota)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install FFmpeg & lightweight deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q pillow numpy playwright requests
+          python -m playwright install chromium && python -m playwright install-deps chromium || true
+
+      - name: Compile all Python scripts & validate JSON
+        run: |
+          python - <<'PY'
+          import json, py_compile
+          from pathlib import Path
+          for p in sorted(Path('.').rglob('*.py')):
+              py_compile.compile(str(p), doraise=True)
+          for j in sorted(Path('.').glob('*.json')):
+              json.loads(j.read_text(encoding='utf-8'))
+          print('ALL SCRIPTS AND JSON OK!')
+          PY
+
+      - name: Test HUD thumbnail module, history cooldown & FFmpeg stereo clip
+        run: |
+          python - <<'PY'
+          import subprocess
+          from pathlib import Path
+          from PIL import Image, ImageDraw
+          from kahaanix.history import load_history, get_cooldown_sets, detect_history_collision
+          from kahaanix.thumbnails import pick_hud_theme, render_hud_thumbnail_playwright
+
+          hist = load_history(Path('history.json'))
+          cd = get_cooldown_sets(hist)
+          assert 'watchmaker' in cd['jobs'], f'watchmaker missing from cooldown: {cd}'
+          assert detect_history_collision('A quiet watch repairman gets humiliated', hist) is not None
+          print('History 10-episode cooldown OK! Blocked jobs:', sorted(cd['jobs']))
+
+          img = Image.new('RGB', (1280, 720), (14, 24, 42))
+          d = ImageDraw.Draw(img)
+          for y in range(720):
+              d.line([(0, y), (1280, y)], fill=(20 + y // 18, 16 + y // 20, 48 + y // 12))
+          d.ellipse([(140, 120), (500, 620)], fill=(60, 72, 118))
+          img.save('smoke_bg.png')
+          theme = pick_hud_theme('HE GOT FIRED OWNED IT')
+          ok = render_hud_thumbnail_playwright(Path('smoke_bg.png'), 'HE GOT FIRED', 'OWNED IT!', Path('smoke_thumb.jpg'), theme, '')
+          print('Playwright HUD rendered:', ok)
+          subprocess.run(['ffmpeg', '-y', '-f', 'lavfi', '-i', 'color=c=black:s=1280x720:r=30:d=2', '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo', '-t', '2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-ar', '44100', '-ac', '2', 'smoke.mp4'], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+          dur = subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', 'smoke.mp4'], text=True).strip()
+          print('FFmpeg smoke clip duration:', dur)
+          PY
+
+      - name: Upload preview HUD thumbnail (3 days)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-check-preview
+          path: smoke_thumb.jpg
+          retention-days: 3
+          if-no-files-found: ignore
