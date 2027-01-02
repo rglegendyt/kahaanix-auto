@@ -70,11 +70,19 @@ def polish_sharpness(im: Image.Image) -> Image.Image:
     return im
 
 
+def _strip_flux_neg_triggers(prompt: str) -> str:
+    """Flux Schnell has no negative_prompt field; words like 'no neon signs' or 'no kanji' trigger them."""
+    pat = r"\b(?:no|without|zero)\s+(?:neon\s+signs?|signage|signs?|text|letters?|kanji|chinese(?:\s+text)?|korean(?:\s+text)?|japanese(?:\s+text)?|hangul|subtitles?|speech\s+bubbles?|watermarks?|logos?)\b|\bblank\s+signs?\b"
+    cleaned = re.sub(pat, " ", prompt, flags=re.IGNORECASE)
+    return re.sub(r"\s*,\s*,+", ", ", re.sub(r"\s+", " ", cleaned)).strip(" ,")
+
+
 def _gen_image_cloudflare(cfg: EpisodeConfig, prompt: str, out_png: Path, retries: int = 4) -> None:
     if not _get_cf_accounts():
         raise RuntimeError("CF_ACCOUNT_ID/CF_API_TOKEN secrets are required (or all CF accounts exhausted)!")
 
-    clean_prompt = sanitize_cf_nsfw_prompt(" ".join(re.sub(r"[\[\]{}]", " ", prompt).split()))[:1500]
+    raw_clean = _strip_flux_neg_triggers(" ".join(re.sub(r"[\[\]{}]", " ", prompt).split()))
+    clean_prompt = sanitize_cf_nsfw_prompt(raw_clean)[:1500]
     payload_candidates = [
         {"prompt": clean_prompt, "steps": cfg.img_steps},
         {"prompt": clean_prompt},

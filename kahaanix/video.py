@@ -287,27 +287,29 @@ def render_all_videos(cfg: EpisodeConfig, script_data: dict, audio_assets: dict)
     def render_clip(img_path, out_mp4, dur, motion, audio_path, sfx_path, fade_in, fade_out, add_sfx, mood, ch_num, wm_text="KahaaniX", amb_path=None):
         frames = max(1, int(round(dur * FPS)))
         sw, sh = 2560, 1440
+        # Anchor zoom/pan near the upper frame (0.12) and keep zoom gentle (<=1.10) so anime heads/eyes stay uncropped
+        y_top = "(ih-ih/zoom)*0.12"
         if mood in ("action", "impact", "dramatic") and fade_in:
-            z = f"min(1.0+0.16*on/{frames},1.16)"
-            x, y = "iw/2-(iw/zoom/2)+if(lt(on,8),sin(on*2.3)*5,0)", "ih/2-(ih/zoom/2)+if(lt(on,8),cos(on*2.1)*4,0)"
-        elif motion == "zoom_out":
-            z, x, y = f"max(1.14-0.14*on/{frames},1.0)", "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
-        elif motion == "pan_left":
-            z, x, y = "1.13", f"(iw-iw/zoom)*(1-on/{frames})", f"(ih-ih/zoom)*(0.5-0.12*on/{frames})"
-        elif motion == "pan_right":
-            z, x, y = "1.13", f"(iw-iw/zoom)*(on/{frames})", f"(ih-ih/zoom)*(0.38+0.12*on/{frames})"
-        elif motion == "drift_up":
-            z, x, y = f"min(1.04+0.11*on/{frames},1.15)", "iw/2-(iw/zoom/2)", f"(ih-ih/zoom)*(1-on/{frames})"
-        elif mood in ("emotional", "tension", "dialogue"):
-            # Smooth monotonic push-in (replaces seasick sinusoidal breathing wobble)
             z = f"min(1.0+0.10*on/{frames},1.10)"
-            x, y = "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
+            x, y = "iw/2-(iw/zoom/2)+if(lt(on,8),sin(on*2.3)*5,0)", f"{y_top}+if(lt(on,8),cos(on*2.1)*3,0)"
+        elif motion == "zoom_out":
+            z, x, y = f"max(1.09-0.09*on/{frames},1.0)", "iw/2-(iw/zoom/2)", y_top
+        elif motion == "pan_left":
+            z, x, y = "1.09", f"(iw-iw/zoom)*(1-on/{frames})", f"(ih-ih/zoom)*(0.18-0.08*on/{frames})"
+        elif motion == "pan_right":
+            z, x, y = "1.09", f"(iw-iw/zoom)*(on/{frames})", f"(ih-ih/zoom)*(0.10+0.08*on/{frames})"
+        elif motion == "drift_up":
+            z, x, y = f"min(1.03+0.07*on/{frames},1.10)", "iw/2-(iw/zoom/2)", f"(ih-ih/zoom)*(0.55*(1-on/{frames}))"
+        elif mood in ("emotional", "tension", "dialogue"):
+            # Smooth monotonic push-in anchored near upper third (no breathing wobble, no head chop)
+            z = f"min(1.0+0.08*on/{frames},1.08)"
+            x, y = "iw/2-(iw/zoom/2)", y_top
         else:
-            z, x, y = f"min(1.0+0.12*on/{frames},1.12)", "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
+            z, x, y = f"min(1.0+0.09*on/{frames},1.09)", "iw/2-(iw/zoom/2)", y_top
 
-        # Crisp Lanczos upscale + optional subtle unsharp to help Cloudflare 1024x576 frames hold up at 1080p
+        # Crisp Lanczos upscale + top-biased crop + optional subtle unsharp for Cloudflare 1024x576 frames
         vf_parts = [
-            f"[0:v]scale={sw}:{sh}:force_original_aspect_ratio=increase:flags=lanczos,crop={sw}:{sh}{sharp_filt}",
+            f"[0:v]scale={sw}:{sh}:force_original_aspect_ratio=increase:flags=lanczos,crop={sw}:{sh}:(iw-{sw})/2:(ih-{sh})*0.18{sharp_filt}",
             f"zoompan=z='{z}':x='{x}':y='{y}':d={frames}:s={WIDTH}x{HEIGHT}:fps={FPS}",
             f"eq=contrast=1.05:saturation=1.06,{_act_grade(ch_num)},vignette=PI/5.2",
             "noise=alls=2:allf=t",
@@ -340,13 +342,13 @@ def render_all_videos(cfg: EpisodeConfig, script_data: dict, audio_assets: dict)
             rem_dur = max(0.0, dur - hook_dur)
             if rem_dur > 0.25:
                 rem_frames = max(1, int(round(rem_dur * FPS)))
-                rz = f"min(1.0+0.11*on/{rem_frames},1.11)"
-                rx, ry = "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
+                rz = f"min(1.0+0.09*on/{rem_frames},1.09)"
+                rx, ry = "iw/2-(iw/zoom/2)", y_top
                 inputs = ["-i", str(ltx_hook_mp4), "-i", str(img_path), "-i", str(audio_path)]
                 aud_idx, next_idx = 2, 3
                 base_vf = (
-                    f"[0:v]trim=0:{hook_dur:.3f},scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase:flags=lanczos,crop={WIDTH}:{HEIGHT},fps={FPS},setsar=1,setpts=PTS-STARTPTS[hv];"
-                    f"[1:v]scale={sw}:{sh}:force_original_aspect_ratio=increase:flags=lanczos,crop={sw}:{sh}{sharp_filt},"
+                    f"[0:v]trim=0:{hook_dur:.3f},scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase:flags=lanczos,crop={WIDTH}:{HEIGHT}:(iw-{WIDTH})/2:(ih-{HEIGHT})*0.18,fps={FPS},setsar=1,setpts=PTS-STARTPTS[hv];"
+                    f"[1:v]scale={sw}:{sh}:force_original_aspect_ratio=increase:flags=lanczos,crop={sw}:{sh}:(iw-{sw})/2:(ih-{sh})*0.18{sharp_filt},"
                     f"zoompan=z='{rz}':x='{rx}':y='{ry}':d={rem_frames}:s={WIDTH}:{HEIGHT}:fps={FPS},setsar=1,setpts=PTS-STARTPTS[kv];"
                     f"[hv][kv]concat=n=2:v=1:a=0,eq=contrast=1.05:saturation=1.06,{_act_grade(ch_num)},vignette=PI/5.2,noise=alls=2:allf=t,format=yuv420p"
                 )
@@ -354,7 +356,7 @@ def render_all_videos(cfg: EpisodeConfig, script_data: dict, audio_assets: dict)
                 inputs = ["-i", str(ltx_hook_mp4), "-i", str(audio_path)]
                 aud_idx, next_idx = 1, 2
                 base_vf = (
-                    f"[0:v]trim=0:{dur:.3f},scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase:flags=lanczos,crop={WIDTH}:{HEIGHT},fps={FPS},"
+                    f"[0:v]trim=0:{dur:.3f},scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase:flags=lanczos,crop={WIDTH}:{HEIGHT}:(iw-{WIDTH})/2:(ih-{HEIGHT})*0.18,fps={FPS},"
                     f"eq=contrast=1.05:saturation=1.06,{_act_grade(ch_num)},vignette=PI/5.2,noise=alls=2:allf=t,format=yuv420p"
                 )
             if wm_enabled and Path(wm_font).exists():

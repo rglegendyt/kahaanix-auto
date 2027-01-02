@@ -28,11 +28,8 @@ VOICE_MAPS = {
 STYLE_TAGS = (
     "korean manhwa style webtoon illustration, masterpiece, best quality, "
     "cinematic dramatic lighting, sharp clean lineart, rich vibrant colors, "
-    "detailed modern luxury background, single continuous scene, 16:9 widescreen, "
-    "clean background, blank signs, no signage, no neon signs, no text, no letters, "
-    "no kanji, no chinese text, no korean text, no japanese text, no hangul, "
-    "no watermark, no subtitles, no speech bubbles, no border, "
-    "no split screen, no multiple panels, no comic panels, no collage"
+    "detailed modern luxury background with plain smooth glass windows and clean architectural walls, "
+    "single continuous widescreen 16:9 scene, uncropped full head and shoulders with generous headroom above hair"
 )
 
 
